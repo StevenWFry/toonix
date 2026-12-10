@@ -16,7 +16,6 @@ dracut-live
 livesys-scripts
 anaconda-live
 @anaconda-tools
-glibc-all-langpacks
 %end
 
 %post

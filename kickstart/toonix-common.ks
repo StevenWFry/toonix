@@ -31,6 +31,44 @@ virtualbox-guest-additions
 -spice-vdagent
 -hyperv-daemons
 
+# Trim: the Xfce defaults pull in a lot that a VM workstation doesn't need,
+# and the live ISO has to stay under GitHub's 2 GiB per-asset limit.
+-qemu-user-static*
+-gstreamer1-plugins-good-qt6
+-kf6-kimageformats
+-claws-mail*
+-pidgin
+-transmission*
+-geany*
+-asunder
+-parole
+-xfburn
+-hplip*
+-gutenprint*
+-sane-backends-drivers-*
+-ibus-anthy*
+-ibus-hangul
+-ibus-libpinyin
+-ibus-chewing
+-ibus-table-chinese*
+-ibus-typing-booster
+-ibus-m17n
+-kasumi*
+-default-fonts-cjk-*
+-orca
+-brltty
+-braille-printer-app
+-abrt*
+-minicom
+-initial-setup*
+-nodejs22-docs
+-nodejs22-full-i18n
+# Big firmware for hardware a VM never has; first boot on bare metal puts it back
+-nvidia-gpu-firmware
+-qcom-wwan-firmware
+-intel-npu-firmware
+-intel-vsc-firmware
+
 # Steve's apps (Chrome and Bitwarden arrive at first boot, see README)
 ptyxis
 xfce4-terminal

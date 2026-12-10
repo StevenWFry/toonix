@@ -37,6 +37,11 @@ if [ "$VM_TUNING" = yes ] && [ "$virt" != none ]; then
     done
 fi
 
+if [ "$virt" = none ]; then
+    step "bare metal: restoring firmware the ISO leaves out"
+    dnf -y install nvidia-gpu-firmware qcom-wwan-firmware intel-npu-firmware intel-vsc-firmware || warn "firmware"
+fi
+
 if getent group vboxsf >/dev/null; then
     step "adding human users to vboxsf (shared folders)"
     getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {print $1}' | while read -r u; do

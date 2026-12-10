@@ -28,7 +28,10 @@ livemedia-creator \
     --iso-name "$ISO" \
     --resultdir "$RES" \
     --logfile "$OUTDIR/lmc.log" \
-    --nomacboot
+    --nomacboot \
+    --compression xz \
+    --compress-arg=-b --compress-arg=1M \
+    --compress-arg=-Xbcj --compress-arg=x86
 
 mv "$RES/$ISO" "$OUTDIR/$ISO"
 ( cd "$OUTDIR" && sha256sum "$ISO" > "$ISO.sha256" )
