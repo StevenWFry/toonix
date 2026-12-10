@@ -5,7 +5,7 @@ zerombr
 clearpart --all
 part / --size=9216 --fstype=ext4
 bootloader --location=none
-rootpw --lock --iscrypted locked
+rootpw --lock
 shutdown
 
 %packages

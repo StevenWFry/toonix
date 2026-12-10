@@ -2,7 +2,7 @@
 # ci-build.sh: runs inside a privileged Fedora container (GitHub Actions).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-dnf -y install lorax lorax-lmc-novirt anaconda-tui pykickstart xorriso python3-pillow
+dnf -y install lorax lorax-lmc-novirt anaconda-tui pykickstart xorriso python3-pillow policycoreutils
 "$ROOT/scripts/build-ks.sh"
 "$ROOT/scripts/make-oemdrv.sh"
 "$ROOT/scripts/build-iso.sh"
