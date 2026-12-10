@@ -1,0 +1,15 @@
+[Unit]
+Description=Toonix first-boot setup (Chrome, Bitwarden, VM tuning)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=!/var/lib/toonix/firstboot.done
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/toonix/firstboot
+RemainAfterExit=yes
+TimeoutStartSec=45min
+
+[Install]
+WantedBy=multi-user.target

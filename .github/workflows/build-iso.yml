@@ -1,0 +1,60 @@
+name: Build ISO
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: false
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af >/dev/null
+          df -h /
+
+      - name: Build in a privileged Fedora container
+        run: |
+          . ./distro.conf
+          sudo docker run --rm --privileged -v /dev:/dev -v "$PWD:/src" -w /src \
+            "registry.fedoraproject.org/fedora:${RELEASEVER}" ./scripts/ci-build.sh
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lmc-logs
+          path: out/*.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # ISOs go to a Release, not an Actions artifact: release assets don't
+      # count against the Actions storage quota (and can be up to 2 GiB each).
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          . ./distro.conf
+          sudo chown -R "$(id -u):$(id -g)" out
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"; PRE=""
+          else
+            TAG="build-${GITHUB_RUN_NUMBER}"; PRE="--prerelease"
+          fi
+          gh release create "$TAG" $PRE --target "$GITHUB_SHA" \
+            --title "$DISTRO_NAME $RELEASEVER ($TAG)" \
+            --notes-file .github/release-notes.md \
+            out/*.iso out/*.sha256 out/*-install.ks

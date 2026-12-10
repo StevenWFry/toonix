@@ -1,0 +1,85 @@
+#!/bin/bash
+# Toonix first-boot setup. Runs once on an installed system, after the
+# network is up. Idempotent: safe to re-run. Config: /etc/toonix/firstboot.conf
+set -uo pipefail
+
+LOG=/var/log/toonix-firstboot.log
+exec > >(tee -a "$LOG") 2>&1
+echo "=== toonix-firstboot $(date -Is) ==="
+
+INSTALL_CHROME=yes
+INSTALL_BITWARDEN=yes
+EXTRA_FLATPAKS=""
+EXTRA_RPMS=""
+VM_TUNING=yes
+# shellcheck source=/dev/null
+[ -r /etc/toonix/firstboot.conf ] && . /etc/toonix/firstboot.conf
+
+fail=0
+step() { echo "--- $*"; }
+warn() { echo "WARN: $*"; fail=1; }
+
+# Wait (briefly) for real connectivity; network-online.target is optimistic.
+for _ in $(seq 1 30); do
+    curl -fsS --max-time 5 -o /dev/null https://dl.flathub.org/ && break
+    sleep 5
+done
+
+virt=$(systemd-detect-virt 2>/dev/null || echo none)
+step "virtualisation: $virt"
+
+if [ "$VM_TUNING" = yes ] && [ "$virt" != none ]; then
+    step "VM tuning"
+    systemctl enable --now tuned.service || warn "tuned"
+    tuned-adm profile virtual-guest || warn "tuned-adm profile"
+    for svc in ModemManager.service bluetooth.service; do
+        systemctl disable --now "$svc" 2>/dev/null || true
+    done
+fi
+
+if getent group vboxsf >/dev/null; then
+    step "adding human users to vboxsf (shared folders)"
+    getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {print $1}' | while read -r u; do
+        usermod -aG vboxsf "$u" && echo "  $u"
+    done
+fi
+
+if [ "$INSTALL_CHROME" = yes ] && ! rpm -q google-chrome-stable >/dev/null 2>&1; then
+    step "Google Chrome (Google's own repo)"
+    cat > /etc/yum.repos.d/google-chrome.repo <<'EOF'
+[google-chrome]
+name=google-chrome
+baseurl=https://dl.google.com/linux/chrome/rpm/stable/x86_64
+enabled=1
+gpgcheck=1
+gpgkey=https://dl.google.com/linux/linux_signing_key.pub
+EOF
+    rpm --import https://dl.google.com/linux/linux_signing_key.pub || warn "chrome key"
+    dnf -y install google-chrome-stable || warn "chrome install"
+fi
+
+if [ -n "$EXTRA_RPMS" ]; then
+    step "extra RPMs: $EXTRA_RPMS"
+    # shellcheck disable=SC2086
+    dnf -y install $EXTRA_RPMS || warn "extra rpms"
+fi
+
+flatpaks=""
+[ "$INSTALL_BITWARDEN" = yes ] && flatpaks="com.bitwarden.desktop"
+flatpaks="$flatpaks $EXTRA_FLATPAKS"
+if [ -n "${flatpaks// /}" ]; then
+    step "Flathub: $flatpaks"
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || warn "flathub add"
+    # Fedora ships a filtered Flathub remote; unfilter it.
+    flatpak remote-modify --enable --no-filter flathub 2>/dev/null || true
+    # shellcheck disable=SC2086
+    flatpak install -y --noninteractive --system flathub $flatpaks || warn "flatpak install"
+fi
+
+if [ "$fail" -eq 0 ]; then
+    mkdir -p /var/lib/toonix && touch /var/lib/toonix/firstboot.done
+    echo "=== done ==="
+else
+    echo "=== finished with warnings; will retry next boot ==="
+    exit 1
+fi

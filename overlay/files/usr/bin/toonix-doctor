@@ -1,0 +1,78 @@
+#!/bin/bash
+# toonix-doctor: read-only health check for a Linux guest in VirtualBox.
+# Works on any Fedora/RHEL-family guest, Toonix or not. No root needed
+# (a few lines get more detail with sudo). Changes nothing.
+set -u
+
+b() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
+hint() { printf '   -> %s\n' "$*"; }
+
+b "Platform"
+virt=$(systemd-detect-virt 2>/dev/null || echo unknown)
+echo "virt: $virt"
+[ "$virt" = oracle ] || hint "Not detected as VirtualBox; VBox-specific hints below may not apply."
+. /etc/os-release 2>/dev/null && echo "os: ${PRETTY_NAME:-?}"
+echo "kernel: $(uname -r)"
+echo "session: ${XDG_SESSION_TYPE:-none} / ${XDG_CURRENT_DESKTOP:-none}"
+
+b "CPU"
+echo "vCPUs: $(nproc)"
+grep -m1 'model name' /proc/cpuinfo | sed 's/^/   /'
+if grep -qw avx2 /proc/cpuinfo; then echo "AVX2: yes"; else
+    echo "AVX2: NO"; hint "Old VBox under Hyper-V hid AVX/AVX2 from guests. 7.2+ passes them through."; fi
+echo "clocksource: $(cat /sys/devices/system/clocksource/clocksource0/current_clocksource 2>/dev/null)"
+case "$(cat /sys/devices/system/clocksource/clocksource0/current_clocksource 2>/dev/null)" in
+    kvm-clock|tsc) ;;
+    *) hint "Slow clocksource. Set Paravirtualization Interface to KVM (or Default) in VM settings." ;;
+esac
+echo "load (1/5/15): $(cut -d' ' -f1-3 /proc/loadavg)"
+if command -v vmstat >/dev/null; then
+    echo "vmstat 1 5 (watch us/sy/wa/st):"
+    vmstat 1 5 | sed 's/^/   /'
+fi
+
+b "Graphics"
+lsmod 2>/dev/null | awk '/^(vmwgfx|vboxvideo|vboxguest|vboxsf)/{print "module:", $1}'
+if command -v glxinfo >/dev/null && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    r=$(glxinfo -B 2>/dev/null | awk -F': ' '/OpenGL renderer/{print $2}')
+    echo "renderer: ${r:-unknown}"
+    case "$r" in
+        *llvmpipe*) hint "Software rendering. Fine for Xfce with compositing OFF. Try 3D acceleration on the host (VMSVGA + Enable 3D)." ;;
+        *SVGA3D*) hint "Host 3D is active." ;;
+    esac
+else
+    echo "renderer: (run from a desktop session with glx-utils installed)"
+fi
+if command -v xfconf-query >/dev/null && [ -n "${DISPLAY:-}" ]; then
+    comp=$(xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null)
+    echo "xfwm4 compositing: ${comp:-unknown}"
+    [ "$comp" = true ] && hint "Compositing on software rendering burns CPU: xfconf-query -c xfwm4 -p /general/use_compositing -s false"
+fi
+
+b "Guest additions"
+for s in vboxservice.service tuned.service; do
+    printf '%s: %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null)"
+done
+pgrep -a VBoxClient 2>/dev/null | sed 's/^/   /' || echo "VBoxClient: not running (clipboard/resize won't work)"
+
+b "Memory"
+free -h | sed 's/^/   /'
+swapon --show 2>/dev/null | sed 's/^/   /'
+
+b "Disks"
+for d in /sys/block/sd* /sys/block/vd* /sys/block/nvme*n*; do
+    [ -e "$d" ] || continue
+    n=$(basename "$d")
+    printf '%s: rotational=%s scheduler=%s\n' "$n" "$(cat "$d/queue/rotational")" "$(cat "$d/queue/scheduler")"
+    [ "$(cat "$d/queue/rotational")" = 1 ] && hint "Tick 'Solid-state Drive' on this disk in VirtualBox storage settings."
+done
+
+b "Tuning"
+command -v tuned-adm >/dev/null && tuned-adm active 2>/dev/null | sed 's/^/   /'
+
+b "Top CPU consumers"
+ps -eo pid,pcpu,pmem,comm --sort=-pcpu | head -8 | sed 's/^/   /'
+
+b "Failed units"
+systemctl --failed --no-legend 2>/dev/null | sed 's/^/   /'
+echo

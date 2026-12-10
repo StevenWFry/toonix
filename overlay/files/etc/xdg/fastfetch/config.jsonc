@@ -1,0 +1,11 @@
+{
+  "logo": {
+    "source": "/usr/share/toonix/fastfetch-logo.txt",
+    "color": { "1": "38;2;217;58;43" }
+  },
+  "modules": [
+    "title", "separator", "os", "host", "kernel", "uptime", "packages",
+    "shell", "de", "wm", "terminal", "cpu", "gpu", "memory", "swap", "disk",
+    "locale", "break", "colors"
+  ]
+}
