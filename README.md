@@ -159,6 +159,24 @@ manager (`dnfdragora` alone drags in the entire Qt6 stack), and no Firefox
 (LibreWolf replaces it). Want something back? Add it to `kickstart/toonix-common.ks` or
 `EXTRA_RPMS` in `/etc/toonix/firstboot.conf`.
 
+### Look and feel
+
+Polished, but nothing that costs frames: compositing stays off, so no
+shadows or transparency, just a clean flat theme.
+
+- **Theme:** adw-gtk3-dark (the GNOME/libadwaita look, for GTK3 apps) with
+  a maple-red accent, Arc-Dark window borders, Papirus-Dark icons
+- **Fonts:** Inter for the UI, JetBrains Mono for terminals and code
+- **Layout:** slim top bar (Whisker menu with the Toonix leaf, centred
+  clock, tray, volume, session menu) and an autohiding bottom dock
+  (terminal, files, LibreWolf, KeePassXC, editor, open windows)
+- **Desktop:** the aurora/loon wallpaper, no desktop icons
+- **Login screen:** same theme, fonts and wallpaper
+- libadwaita apps such as Ptyxis follow along (dark, red accent) via dconf
+
+All of it comes from Fedora's repos and lives in `overlay/apply.sh`.
+It's set as the system default, so you can still change anything per user.
+
 ### VM tuning applied
 
 - Xfce compositing off, dark theme, event sounds off

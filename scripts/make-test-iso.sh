@@ -34,6 +34,11 @@ awk '
 cat >> "$KS" <<'KSEOF'
 
 %post
+# Auto-login the test user so the screenshots show the actual desktop
+install -d /etc/lightdm/lightdm.conf.d
+printf '[Seat:*]\nautologin-user=test\nautologin-session=xfce\n' > /etc/lightdm/lightdm.conf.d/50-ci-autologin.conf
+getent group autologin >/dev/null || groupadd -r autologin
+gpasswd -a test autologin
 cat > /usr/local/bin/ci-report <<'SCRIPT'
 #!/bin/sh
 sleep 45
@@ -44,6 +49,8 @@ echo "--- failed units"
 systemctl --failed --no-legend --plain
 echo "--- default target: $(systemctl get-default)"
 echo "--- lightdm: $(systemctl is-active lightdm)"
+echo "--- session: $(loginctl list-sessions --no-legend | tr -s ' ' | head -3)"
+echo "--- xfce4-panel running: $(pgrep -c xfce4-panel)"
 echo "--- root fs: $(findmnt -no SOURCE /) / crypt: $(lsblk -no TYPE | grep -c crypt)"
 echo "--- git: $(runuser -u test -- git config --global user.email)"
 for u in $(systemctl --failed --no-legend --plain | cut -d" " -f1); do

@@ -33,7 +33,14 @@ network-manager-applet
 xfce4-pulseaudio-plugin
 xfce4-screenshooter
 xfce4-notifyd
+xfce4-whiskermenu-plugin
 pavucontrol
+# Look and feel (all from Fedora repos)
+adw-gtk3-theme
+arc-theme
+papirus-icon-theme
+rsms-inter-fonts
+jetbrains-mono-fonts
 
 # Branding: Fedora trademark guidelines require the logos to go
 -fedora-logos
