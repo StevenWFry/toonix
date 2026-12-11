@@ -1,0 +1,33 @@
+# forgejo-runner 13.3 config. Registered to swf/toonix ONLY, one job at a time.
+# Jobs run privileged with host /dev (loop devices, /dev/kvm): treat as root on heimdall.
+log:
+  level: info
+runner:
+  file: .runner
+  capacity: 1
+  timeout: 4h
+  shutdown_timeout: 4h
+  fetch_timeout: 30s
+  fetch_interval: 5s
+  labels:
+    - "heimdall-kvm:docker://toonix-builder:45"
+cache:
+  enabled: false
+container:
+  network: ""
+  privileged: true
+  # Build jobs are separate containers on the host daemon, so the RAM cap goes here.
+  options: >-
+    --memory 9g --memory-swap 9g
+    --add-host forgejo.heimdall.lan:host-gateway
+    -v /dev:/dev
+    -v /home/swf/forgejo-data/cache/dnf:/var/cache/libdnf5
+    -v /home/swf/forgejo-data/cache/netinst:/cache
+    -v /home/swf/forgejo-data/isos:/isos
+  valid_volumes:
+    - /dev
+    - /home/swf/forgejo-data/cache/dnf
+    - /home/swf/forgejo-data/cache/netinst
+    - /home/swf/forgejo-data/isos
+  docker_host: "-"
+  force_pull: false

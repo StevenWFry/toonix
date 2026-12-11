@@ -1,0 +1,54 @@
+# Self-hosted Toonix forge on heimdall. Deployed from ~/forgejo -> this folder.
+# Data lives in /home/swf/forgejo-data (internal SSD), never in the repo.
+name: forgejo
+services:
+  forgejo:
+    image: data.forgejo.org/forgejo/forgejo:17.0.3
+    container_name: forgejo
+    restart: unless-stopped
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__DOMAIN: forgejo.heimdall.lan
+      FORGEJO__server__ROOT_URL: http://forgejo.heimdall.lan/
+      FORGEJO__server__SSH_DOMAIN: forgejo.heimdall.lan
+      FORGEJO__server__SSH_PORT: "2222"
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__actions__ENABLED: "true"
+      # New repos get no Actions unit: the only runner is privileged (root on heimdall).
+      FORGEJO__repository__DEFAULT_REPO_UNITS: repo.code,repo.releases,repo.issues,repo.pulls,repo.wiki,repo.projects,repo.packages
+      FORGEJO__attachment__MAX_SIZE: "8192"                  # MB, release attachments
+      FORGEJO__repository_0X2E_upload__FILE_MAX_SIZE: "8192" # MB, web uploads ([repository.upload])
+    volumes:
+      - /home/swf/forgejo-data/forgejo:/data
+      - /etc/localtime:/etc/localtime:ro
+    ports:
+      - "127.0.0.1:3000:3000"   # web, only via Caddy (forgejo.heimdall.lan)
+      - "2222:22"               # git over SSH, LAN only (no router forward)
+
+  runner:
+    image: data.forgejo.org/forgejo/runner:13.3.0
+    container_name: forgejo-runner
+    restart: unless-stopped
+    depends_on: [forgejo]
+    user: "1000:1000"
+    group_add: ["989"]          # host docker group, for the socket
+    working_dir: /data
+    command: forgejo-runner daemon --config /data/config.yml
+    volumes:
+      - /home/swf/forgejo-data/runner:/data
+      - ./runner/config.yml:/data/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 512m             # the runner itself; build jobs are capped in runner/config.yml
+
+  isos:                         # read-only file server for published ISOs (isos.heimdall.lan)
+    image: docker.io/library/caddy:2-alpine
+    container_name: forgejo-isos
+    restart: unless-stopped
+    command: caddy file-server --root /srv --browse --listen :80
+    volumes:
+      - /home/swf/forgejo-data/isos:/srv:ro
+    ports:
+      - "127.0.0.1:8099:80"

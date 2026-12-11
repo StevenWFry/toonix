@@ -1,9 +1,9 @@
 name: Build ISO
 
+# Fallback only. Builds normally run on heimdall's Forgejo (.forgejo/workflows/),
+# which push-mirrors to GitHub, so tags pushed by the mirror don't trigger this.
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
 
 permissions:
   contents: write

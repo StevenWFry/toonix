@@ -1,0 +1,106 @@
+name: Build ISO
+
+# Runs on heimdall's privileged KVM runner (label heimdall-kvm, see heimdall/).
+# Nightly at 08:00 UTC = 03:00 Toronto in winter (04:00 in summer), skipped if
+# nothing changed since the last nightly. Tags v* publish to /isos/releases/.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '0 8 * * *'
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: false
+
+jobs:
+  iso:
+    runs-on: heimdall-kvm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip the nightly if nothing changed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(cat /isos/nightly/.last-sha 2>/dev/null)" = "$GITHUB_SHA" ]; then
+            echo "No commits since the last nightly ($GITHUB_SHA); skipping."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+
+      # Already inside a privileged Fedora container (toonix-builder image), so
+      # ci-build.sh runs directly. CACHE=/cache keeps the Fedora netinstall ISO
+      # between builds; /var/cache/libdnf5 is the persistent dnf cache.
+      - name: Build
+        if: env.SKIP != '1'
+        run: CACHE=/cache ./scripts/ci-build.sh
+
+      # End-to-end test: unattended install of the test ISO into a throwaway
+      # QEMU disk (real KVM), then boot the installed system and screenshot it.
+      - name: Install test in QEMU
+        if: env.SKIP != '1'
+        timeout-minutes: 90
+        run: |
+          mkdir -p boot-test
+          IM=$(command -v magick || command -v convert)
+          shot() { echo "screendump /tmp/shot.ppm" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1 && sleep 2 && $IM /tmp/shot.ppm "boot-test/$1.png" || true; }
+          qemu-img create -f qcow2 /tmp/disk.qcow2 30G
+          QEMU="qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4096 -vga std -display none -monitor unix:/tmp/qmon,server,nowait -drive file=/tmp/disk.qcow2,if=virtio -nic user,model=virtio-net-pci"
+          $QEMU -cdrom test-out/*-test.iso -boot d -no-reboot &
+          QPID=$!; n=0
+          while kill -0 $QPID 2>/dev/null && [ $n -lt 16 ]; do sleep 300; n=$((n+1)); shot "install-$((n*5))min"; done
+          if kill -0 $QPID 2>/dev/null; then echo "::error::install did not finish in 80 minutes"; echo quit | socat - UNIX-CONNECT:/tmp/qmon; exit 1; fi
+          echo "install finished after ~$((n*5)) min"
+          $QEMU -boot c -serial file:boot-test/installed-serial.log &
+          QPID=$!
+          # Unlock the LUKS root at the passphrase prompt
+          sleep 40; shot "luks-prompt"
+          for k in t o o n i x t e s t ret; do echo "sendkey $k" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null; sleep 0.2; done
+          sleep 80; shot "installed-boot-2min"
+          sleep 120; shot "installed-boot-4min"
+          sleep 60
+          echo quit | socat - UNIX-CONNECT:/tmp/qmon >/dev/null || true
+          ls -la boot-test
+          sed -n '/=== CI-REPORT ===/,/=== END CI-REPORT ===/p' boot-test/installed-serial.log | sed 's/\x1b\[[0-9;]*m//g' | tee boot-test/ci-report.txt
+          grep -q "lightdm: active" boot-test/ci-report.txt \
+            || { echo "::error::lightdm is not running on the installed system"; exit 1; }
+          grep -q "default target: graphical.target" boot-test/ci-report.txt \
+            || { echo "::error::default target is not graphical"; exit 1; }
+          grep -q "crypt: [1-9]" boot-test/ci-report.txt \
+            || { echo "::error::root filesystem is not encrypted"; exit 1; }
+          grep -q "git: ci@example.com" boot-test/ci-report.txt \
+            || { echo "::error::git identity not configured"; exit 1; }
+
+      # Published at http://isos.heimdall.lan/ (no size cap). Nightlies keep the newest 5.
+      - name: Publish
+        if: env.SKIP != '1'
+        run: |
+          . ./distro.conf
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            DEST="/isos/releases/$GITHUB_REF_NAME"
+          else
+            DEST="/isos/nightly/$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA:0:7}"
+          fi
+          mkdir -p "$DEST"
+          cp out/*.iso out/*-install.ks "$DEST"/
+          cp -r boot-test "$DEST"/
+          ( cd "$DEST" && sha256sum *.iso *-install.ks > SHA256SUMS )
+          ln -sfn "$(basename "$DEST")" "$(dirname "$DEST")/latest"
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then
+            echo "$GITHUB_SHA" > /isos/nightly/.last-sha
+            ls -1d /isos/nightly/2*/ | sort | head -n -5 | xargs -r rm -rf
+          fi
+          chown -R 1000:1000 /isos
+          echo "Published: http://isos.heimdall.lan/${DEST#/isos/}/"
+
+      # Failed runs keep their screenshots and logs (newest 5) for debugging.
+      - name: Keep logs from a failed run
+        if: failure()
+        run: |
+          D="/isos/failed/run-${GITHUB_RUN_NUMBER}"
+          mkdir -p "$D"
+          cp -r boot-test "$D"/ 2>/dev/null || true
+          cp out/*.log "$D"/ 2>/dev/null || true
+          ls -1d /isos/failed/run-*/ | sort -V | head -n -5 | xargs -r rm -rf
+          chown -R 1000:1000 /isos
+          echo "Logs: http://isos.heimdall.lan/failed/run-${GITHUB_RUN_NUMBER}/"
