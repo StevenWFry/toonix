@@ -8,7 +8,7 @@ real hardware; it just doesn't apologize for being a VM first.
 
 - **Base:** Fedora 45 (package mode, `dnf`, RHEL-adjacent muscle memory intact)
 - **Desktop:** Xfce on X11, compositing off by default
-- **Apps:** Firefox, Bitwarden, Ptyxis (plus xfce4-terminal), Mousepad, Thunar (Chrome optional)
+- **Apps:** LibreWolf, KeePassXC, Ptyxis (plus xfce4-terminal), Mousepad, Thunar. Leans away from big US vendors; Chrome and Bitwarden are opt-in
 - **Agent-ready:** X11 with `xdotool`, `xclip`, `wmctrl`, `xprop`, Node, Python, Podman, Toolbox
 - **Canadian bits:** `en_CA.UTF-8` with `fr_CA` support, US + Canadian French layouts, `America/Toronto`, maple leaf, and a `sorry` command that re-runs your last command with sudo
 - **Name:** placeholder. Change it in [`distro.conf`](distro.conf) and every file, path and ISO follows.
@@ -130,17 +130,24 @@ both want a GPU, which this VM doesn't have.
 
 | App | Source | When |
 |---|---|---|
-| Firefox (default browser), Ptyxis, xfce4-terminal, Mousepad, Thunar (+ archive plugin) | Fedora repos | In the ISO |
-| Google Chrome (off by default) | Google's RPM repo | First boot, if `INSTALL_CHROME=yes` |
-| Bitwarden | Flathub (`com.bitwarden.desktop`) | First boot |
+| Ptyxis, xfce4-terminal, Mousepad, Thunar (+ archive plugin) | Fedora repos | In the ISO |
+| LibreWolf (default browser) | Flathub (`io.gitlab.librewolf-community`) | First boot |
+| KeePassXC | Flathub (`org.keepassxc.KeePassXC`) | First boot |
+| Bitwarden, Google Chrome | Flathub / Google's repo | First boot, only with `INSTALL_BITWARDEN=yes` / `INSTALL_CHROME=yes` |
 | Anything else | `EXTRA_RPMS` / `EXTRA_FLATPAKS` in `/etc/toonix/firstboot.conf` | First boot |
 
-Firefox is the default browser. Chrome is off by default, to keep the
-dependence on big US vendors down; set `INSTALL_CHROME=yes` in
-`/etc/toonix/firstboot.conf` if you want it. Bitwarden (and Chrome, if
-enabled) are fetched at first boot instead of being baked into the ISO,
-because Chrome's licence doesn't allow redistribution, and a public GitHub
-Release is redistribution. Same reason the Fedora logos are swapped for
+LibreWolf (a community-built, privacy-hardened Firefox) is the default
+browser and KeePassXC (community-developed) holds the passwords, to keep
+the dependence on big US vendors down. Both come from Flathub at first
+boot, which keeps Qt out of the ISO and keeps them updated independently
+of Fedora. Chrome's licence doesn't allow redistribution, which is another
+reason nothing proprietary is baked into the published ISOs.
+
+One known wrinkle: the KeePassXC browser extension talks to the desktop
+app over native messaging, which is fiddly between two Flatpaks. If you
+want autofill in LibreWolf, follow KeePassXC's Flatpak browser-integration
+notes, or install KeePassXC as an RPM instead (`EXTRA_RPMS=keepassxc`,
+which pulls in Qt). Same reason the Fedora logos are swapped for
 `generic-logos`.
 
 ### What's deliberately not included

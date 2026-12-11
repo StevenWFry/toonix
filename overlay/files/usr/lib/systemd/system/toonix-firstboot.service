@@ -1,5 +1,5 @@
 [Unit]
-Description=Toonix first-boot setup (Bitwarden, VM tuning, extras)
+Description=Toonix first-boot setup (LibreWolf, KeePassXC, VM tuning)
 Wants=network-online.target
 After=network-online.target
 ConditionPathExists=!/var/lib/toonix/firstboot.done
