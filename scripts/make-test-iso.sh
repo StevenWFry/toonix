@@ -14,7 +14,7 @@ awk '
   /^text$/ { print; print "zerombr"; print "clearpart --all --initlabel"; print "autopart --type=btrfs";
              print "user --name=test --password=test --plaintext --groups=wheel"; next }
   /^reboot$/ { print "poweroff"; next }
-  /^bootloader / { print $0 " --append=\"console=tty0 console=ttyS0,115200\""; next }
+  /^bootloader / { print $0 " --append=\"console=tty0 console=ttyS0,115200 systemd.show_status=1\""; next }
   { print }' "$OUTDIR/$DISTRO_ID-install.ks" > "$KS"
 command -v ksvalidator >/dev/null && ksvalidator -v "F$RELEASEVER" "$KS"
 SRC=$(ls "${CACHE:-$ROOT/.cache}"/Fedora-Everything-netinst-x86_64-*.iso | sort -V | tail -1)
