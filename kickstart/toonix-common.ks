@@ -35,7 +35,8 @@ virtualbox-guest-additions
 # and the live ISO has to stay under GitHub's 2 GiB per-asset limit.
 -qemu-user-static*
 -gstreamer1-plugins-good-qt6
--kf6-kimageformats
+-python3-pyside6
+-dnfdragora*
 -claws-mail*
 -pidgin
 -transmission*
