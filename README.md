@@ -173,19 +173,39 @@ manager (`dnfdragora` alone drags in the entire Qt6 stack), and no Firefox
 
 ## 3. Getting it
 
-Toonix installs with Fedora's **text-mode installer**: no browser, no GUI
-toolkit, works over a serial console if it has to. The installer asks for
-exactly two things, the disk and your user account, then downloads
-Toonix from the Fedora mirrors. You need internet during the install.
+The installer asks five questions and gets out of the way:
+
+```
+   ▲  Toonix installer
+
+   Username: steve
+   Full name: Steve
+   Email (for git): steve@example.ca
+   Password (login + disk encryption): ********
+   Again: ********
+   Hostname [toonix]:
+
+   1) /dev/sda  40G  VBOX HARDDISK
+   Install to which disk? [1]:
+
+   Erase /dev/sda and install Toonix? Type yes: yes
+```
+
+Then it wipes that disk, creates a LUKS2-encrypted btrfs root (unlocked at
+boot with the same password), installs, sets your git `user.name` and
+`user.email`, and reboots. No installer hub, no spokes, no clicking. It's
+Fedora's text-mode installer underneath, driven by a kickstart that a small
+`%pre` script writes from your answers. Packages come from the Fedora
+mirrors, so the VM needs internet during the install.
 
 ### A. Toonix netinstall ISO (easiest)
 
-Download `toonix-45-netinst-x86_64.iso` (about 1 GB) from
-[Releases](../../releases), boot it in a new VM (settings above), pick the
-disk and create your user. That's it.
+Download `toonix-45-netinst-x86_64.iso` (about 1.3 GB) from
+[Releases](../../releases), boot it in a new VM (settings above), answer the
+questions.
 
 It's Fedora's own netinstall image with the Toonix kickstart baked in by
-`mkksiso`, so the installer screens themselves still say Fedora.
+`mkksiso`, so the boot menu and installer log screens still say Fedora.
 
 ### B. Official Fedora media plus a kickstart disc
 
@@ -193,7 +213,7 @@ It's Fedora's own netinstall image with the Toonix kickstart baked in by
 2. Download `toonix-45-oemdrv.iso` (under 1 MB) from Releases.
 3. In VirtualBox, attach the netinstall ISO as the first optical drive and the
    OEMDRV ISO as a second one. Boot. Anaconda finds `ks.cfg` on the OEMDRV
-   disc automatically.
+   disc automatically and the same five questions appear.
 
 On real hardware, boot the official netinstall media, press `e` at the boot
 menu and append:
@@ -233,10 +253,11 @@ The workflow in `.github/workflows/build-iso.yml` runs on a GitHub runner:
 1. Builds the kickstarts and the OEMDRV disc in a Fedora container.
 2. Downloads the official Fedora netinstall ISO, checks it against Fedora's
    CHECKSUM file, and remasters it with `mkksiso`.
-3. **Install test:** installs Toonix unattended into a throwaway QEMU disk,
-   boots the installed system, and saves screenshots (installer progress
-   every 5 minutes, then the installed system at 2 and 4 minutes) as the
-   `boot-test` artifact.
+3. **Install test:** installs Toonix into a throwaway QEMU disk with the
+   questions pre-answered, types the LUKS passphrase at boot, and checks from
+   inside the installed system that the login screen is running, the root
+   filesystem is encrypted and git is configured. Screenshots and the health
+   report go to the `boot-test` branch.
 4. Publishes a Release, but only if the install test passed. The ISO is also
    kept as the `iso` artifact for 30 days either way.
 

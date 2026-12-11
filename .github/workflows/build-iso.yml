@@ -52,7 +52,10 @@ jobs:
           echo "install finished after ~$((n*5)) min"
           $QEMU -boot c -serial file:boot-test/installed-serial.log &
           QPID=$!
-          sleep 120; shot "installed-boot-2min"
+          # Unlock the LUKS root at the passphrase prompt
+          sleep 40; shot "luks-prompt"
+          for k in t o o n i x t e s t ret; do echo "sendkey $k" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null; sleep 0.2; done
+          sleep 80; shot "installed-boot-2min"
           sleep 120; shot "installed-boot-4min"
           sleep 60
           echo quit | socat - UNIX-CONNECT:/tmp/qmon >/dev/null || true
@@ -62,6 +65,10 @@ jobs:
             || { echo "::error::lightdm is not running on the installed system"; exit 1; }
           grep -q "default target: graphical.target" boot-test/ci-report.txt \
             || { echo "::error::default target is not graphical"; exit 1; }
+          grep -q "crypt: [1-9]" boot-test/ci-report.txt \
+            || { echo "::error::root filesystem is not encrypted"; exit 1; }
+          grep -q "git: ci@example.com" boot-test/ci-report.txt \
+            || { echo "::error::git identity not configured"; exit 1; }
 
       # Screenshots also go to a "boot-test" branch so they can be viewed
       # without downloading artifacts.

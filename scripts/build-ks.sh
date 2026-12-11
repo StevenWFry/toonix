@@ -41,5 +41,9 @@ for kind in live install; do
     if command -v ksvalidator >/dev/null; then
         ksvalidator -v "F$RELEASEVER" "$dest" || ksvalidator -v DEVEL "$dest"
     fi
+    # Snippets generated at install time by the %pre questionnaire
+    if [ "$kind" = install ]; then
+        sed -i "0,/^text\$/s//text\n%include \/tmp\/$DISTRO_ID-storage.ks\n%include \/tmp\/$DISTRO_ID-user.ks/" "$dest"
+    fi
     echo "wrote $dest"
 done

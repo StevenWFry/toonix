@@ -7,7 +7,7 @@ keyboard --vckeymap=us --xlayouts='us','ca'
 timezone America/Toronto --utc
 selinux --enforcing
 firewall --enabled --service=mdns
-network --bootproto=dhcp --device=link --activate --hostname=toonix
+network --bootproto=dhcp --device=link --activate
 # Boot to the graphical login. Anaconda only does this on its own when a
 # whole desktop environment is selected, and Toonix picks groups instead.
 xconfig --startxonboot

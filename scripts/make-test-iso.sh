@@ -1,7 +1,8 @@
 #!/bin/bash
-# make-test-iso.sh: CI-only. Same netinstall, but the kickstart is made fully
-# unattended (wipes the disk, creates user "test"/"test", powers off) so the
-# workflow can install into a throwaway QEMU disk and screenshot the result.
+# make-test-iso.sh: CI-only. Same netinstall, but the installer questions are
+# pre-answered (user "test", password "toonixtest", disk vda, encrypted) and it
+# powers off at the end, so the workflow can install into a throwaway QEMU
+# disk, unlock it, and screenshot the result.
 # Never publish this ISO.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -10,12 +11,25 @@ OUTDIR="${OUTDIR:-$ROOT/out}"
 TEST="${TESTDIR:-$ROOT/test-out}"
 mkdir -p "$TEST"
 KS="$TEST/$DISTRO_ID-test.ks"
+{
+cat <<'PRE'
+%pre
+cat > /tmp/toonix-answers <<'ANS'
+TUSER=test
+TNAME='CI Test'
+TEMAIL=ci@example.com
+TPASS=toonixtest
+THOST=toonix-ci
+TDISK=vda
+ANS
+%end
+
+PRE
 awk '
-  /^text$/ { print; print "zerombr"; print "clearpart --all --initlabel"; print "autopart --type=btrfs";
-             print "user --name=test --password=test --plaintext --groups=wheel"; next }
   /^reboot$/ { print "poweroff"; next }
   /^bootloader / { print $0 " --append=\"console=tty0 console=ttyS0,115200 systemd.show_status=1\""; next }
-  { print }' "$OUTDIR/$DISTRO_ID-install.ks" > "$KS"
+  { print }' "$OUTDIR/$DISTRO_ID-install.ks"
+} > "$KS"
 # After boot, dump a short health report to the serial console for CI.
 cat >> "$KS" <<'KSEOF'
 
@@ -30,6 +44,8 @@ echo "--- failed units"
 systemctl --failed --no-legend --plain
 echo "--- default target: $(systemctl get-default)"
 echo "--- lightdm: $(systemctl is-active lightdm)"
+echo "--- root fs: $(findmnt -no SOURCE /) / crypt: $(lsblk -no TYPE | grep -c crypt)"
+echo "--- git: $(runuser -u test -- git config --global user.email)"
 for u in $(systemctl --failed --no-legend --plain | cut -d" " -f1); do
   echo "--- journal $u"; journalctl -b -u "$u" --no-pager | tail -8
 done
@@ -53,7 +69,7 @@ UNIT
 systemctl enable ci-report.service
 %end
 KSEOF
-command -v ksvalidator >/dev/null && ksvalidator -v "F$RELEASEVER" "$KS"
+# (no ksvalidator here: the %include files only exist at install time)
 SRC=$(ls "${CACHE:-$ROOT/.cache}"/Fedora-Everything-netinst-x86_64-*.iso | sort -V | tail -1)
 rm -f "$TEST/$DISTRO_ID-test.iso"
 mkksiso --ks "$KS" -c "inst.text console=tty0" "$SRC" "$TEST/$DISTRO_ID-test.iso"
