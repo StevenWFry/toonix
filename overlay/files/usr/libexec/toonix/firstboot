@@ -7,7 +7,7 @@ LOG=/var/log/toonix-firstboot.log
 exec > >(tee -a "$LOG") 2>&1
 echo "=== toonix-firstboot $(date -Is) ==="
 
-INSTALL_CHROME=yes
+INSTALL_CHROME=no
 INSTALL_BITWARDEN=yes
 EXTRA_FLATPAKS=""
 EXTRA_RPMS=""

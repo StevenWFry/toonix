@@ -8,7 +8,7 @@ real hardware; it just doesn't apologize for being a VM first.
 
 - **Base:** Fedora 45 (package mode, `dnf`, RHEL-adjacent muscle memory intact)
 - **Desktop:** Xfce on X11, compositing off by default
-- **Apps:** Chrome, Bitwarden, Ptyxis (plus xfce4-terminal), Mousepad, Thunar
+- **Apps:** Firefox, Bitwarden, Ptyxis (plus xfce4-terminal), Mousepad, Thunar (Chrome optional)
 - **Agent-ready:** X11 with `xdotool`, `xclip`, `wmctrl`, `xprop`, Node, Python, Podman, Toolbox
 - **Canadian bits:** `en_CA.UTF-8` with `fr_CA` support, US + Canadian French layouts, `America/Toronto`, maple leaf, and a `sorry` command that re-runs your last command with sudo
 - **Name:** placeholder. Change it in [`distro.conf`](distro.conf) and every file, path and ISO follows.
@@ -130,14 +130,17 @@ both want a GPU, which this VM doesn't have.
 
 | App | Source | When |
 |---|---|---|
-| Ptyxis, xfce4-terminal, Mousepad, Thunar (+ archive plugin) | Fedora repos | In the ISO |
-| Google Chrome | Google's RPM repo | First boot |
+| Firefox (default browser), Ptyxis, xfce4-terminal, Mousepad, Thunar (+ archive plugin) | Fedora repos | In the ISO |
+| Google Chrome (off by default) | Google's RPM repo | First boot, if `INSTALL_CHROME=yes` |
 | Bitwarden | Flathub (`com.bitwarden.desktop`) | First boot |
 | Anything else | `EXTRA_RPMS` / `EXTRA_FLATPAKS` in `/etc/toonix/firstboot.conf` | First boot |
 
-Chrome and Bitwarden are fetched at first boot instead of being baked into
-the ISO, because Chrome's licence doesn't allow redistribution, and a public
-GitHub Release is redistribution. Same reason the Fedora logos are swapped for
+Firefox is the default browser. Chrome is off by default, to keep the
+dependence on big US vendors down; set `INSTALL_CHROME=yes` in
+`/etc/toonix/firstboot.conf` if you want it. Bitwarden (and Chrome, if
+enabled) are fetched at first boot instead of being baked into the ISO,
+because Chrome's licence doesn't allow redistribution, and a public GitHub
+Release is redistribution. Same reason the Fedora logos are swapped for
 `generic-logos`.
 
 ### What's deliberately not included
@@ -145,9 +148,8 @@ GitHub Release is redistribution. Same reason the Fedora logos are swapped for
 Toonix builds Xfce from its core groups instead of the full Xfce spin, so
 there's no mail client, IM, torrent client, media player, disc burner,
 office suite, printer drivers, Asian input methods, or graphical package
-manager (`dnfdragora` alone drags in the entire Qt6 stack). Firefox stays
-because Fedora's installer UI runs inside a browser; Chrome arrives at
-first boot. Want something back? Add it to `kickstart/toonix-common.ks` or
+manager (`dnfdragora` alone drags in the entire Qt6 stack). Firefox stays: it's
+the default browser, and Fedora's installer UI runs inside one anyway. Want something back? Add it to `kickstart/toonix-common.ks` or
 `EXTRA_RPMS` in `/etc/toonix/firstboot.conf`.
 
 ### VM tuning applied
