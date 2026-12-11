@@ -13,8 +13,24 @@ url --mirrorlist="https://mirrors.fedoraproject.org/mirrorlist?repo=fedora-@RELE
 repo --name=updates --mirrorlist="https://mirrors.fedoraproject.org/mirrorlist?repo=updates-released-f@RELEASEVER@&arch=$basearch"
 
 %packages
-# Desktop: Xfce on X11 (see README "Why Xfce")
-@^xfce-desktop-environment
+# Desktop: Xfce on X11 (see README "Why Xfce"). Built from groups instead of
+# the full Xfce environment so the default app pile (mail, IM, torrents,
+# media players, office, printing, input methods) never gets in.
+@core
+@standard
+@base-x
+@fonts
+@hardware-support
+@multimedia
+@networkmanager-submodules
+@xfce-desktop
+lightdm
+lightdm-gtk
+network-manager-applet
+xfce4-pulseaudio-plugin
+xfce4-screenshooter
+xfce4-notifyd
+pavucontrol
 
 # Branding: Fedora trademark guidelines require the logos to go
 -fedora-logos
@@ -69,6 +85,9 @@ virtualbox-guest-additions
 -qcom-wwan-firmware
 -intel-npu-firmware
 -intel-vsc-firmware
+
+-firefox*
+-qt6-*
 
 # Steve's apps (Chrome and Bitwarden arrive at first boot, see README)
 ptyxis

@@ -130,7 +130,7 @@ both want a GPU, which this VM doesn't have.
 
 | App | Source | When |
 |---|---|---|
-| Ptyxis, xfce4-terminal, Mousepad, Thunar (+ archive plugin), Firefox (Xfce default) | Fedora repos | In the ISO |
+| Ptyxis, xfce4-terminal, Mousepad, Thunar (+ archive plugin) | Fedora repos | In the ISO |
 | Google Chrome | Google's RPM repo | First boot |
 | Bitwarden | Flathub (`com.bitwarden.desktop`) | First boot |
 | Anything else | `EXTRA_RPMS` / `EXTRA_FLATPAKS` in `/etc/toonix/firstboot.conf` | First boot |
@@ -139,6 +139,16 @@ Chrome and Bitwarden are fetched at first boot instead of being baked into
 the ISO, because Chrome's licence doesn't allow redistribution, and a public
 GitHub Release is redistribution. Same reason the Fedora logos are swapped for
 `generic-logos`.
+
+### What's deliberately not included
+
+Toonix builds Xfce from its core groups instead of the full Xfce spin, so
+there's no mail client, IM, torrent client, media player, disc burner,
+office suite, printer drivers, Asian input methods, Firefox, or graphical
+package manager (`dnfdragora` alone drags in the entire Qt6 stack). The
+live session therefore has no browser until you install; Chrome arrives at
+first boot. Want something back? Add it to `kickstart/toonix-common.ks` or
+`EXTRA_RPMS` in `/etc/toonix/firstboot.conf`.
 
 ### VM tuning applied
 
@@ -204,7 +214,9 @@ Fedora container on a GitHub runner and publishes a Release.
 - **Run it manually:** Actions → *Build ISO* → *Run workflow*. Publishes a pre-release named `build-<n>`.
 - **Cut a release:** `git tag v45.1 && git push origin v45.1`.
 
-Expect 30 to 60 minutes per build.
+Expect 30 to 60 minutes per build. Every run also boots the ISO in QEMU and
+saves screenshots at 60, 150 and 240 seconds as the `boot-test` artifact, so
+you can see whether it reached the desktop without downloading 2 GB.
 
 ### Locally (Fedora 45 host or VM, as root)
 

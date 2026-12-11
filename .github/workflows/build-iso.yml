@@ -32,6 +32,36 @@ jobs:
           sudo docker run --rm --privileged -v /dev:/dev -v "$PWD:/src" -w /src \
             "registry.fedoraproject.org/fedora:${RELEASEVER}" ./scripts/ci-build.sh
 
+      # Smoke test: boot the ISO in QEMU/KVM and grab screenshots, so every
+      # build shows whether it actually reaches the desktop.
+      - name: Boot test in QEMU
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 imagemagick socat >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          ISO=$(ls out/*-x86_64.iso)
+          mkdir -p boot-test
+          qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 4096 \
+            -cdrom "$ISO" -boot d -vga std -display none \
+            -monitor unix:/tmp/qmon,server,nowait \
+            -serial file:boot-test/serial.log &
+          for t in 60 150 240; do
+            sleep $(( t - ${prev:-0} )); prev=$t
+            echo "screendump /tmp/shot-$t.ppm" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null
+            sleep 2; convert /tmp/shot-$t.ppm "boot-test/boot-${t}s.png"
+          done
+          echo quit | socat - UNIX-CONNECT:/tmp/qmon >/dev/null || true
+          ls -la boot-test
+
+      - name: Upload boot screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-test
+          path: boot-test/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload build log on failure
         if: failure()
         uses: actions/upload-artifact@v4
