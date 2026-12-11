@@ -71,8 +71,21 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # ISOs go to a Release, not an Actions artifact: release assets don't
-      # count against the Actions storage quota (and can be up to 2 GiB each).
+      # Always keep the ISO as an artifact too (free on public repos), so a
+      # build is never lost if creating the Release is refused.
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso
+          path: |
+            out/*.iso
+            out/*.sha256
+            out/*-install.ks
+          compression-level: 0
+          retention-days: 30
+
+      # Releases are the stable download URL ("releases/latest/download/...").
+      # Needs Settings > Actions > General > Workflow permissions: Read and write.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,7 +97,9 @@ jobs:
           else
             TAG="build-${GITHUB_RUN_NUMBER}"; PRE="--prerelease"
           fi
-          gh release create "$TAG" $PRE --target "$GITHUB_SHA" \
-            --title "$DISTRO_NAME $RELEASEVER ($TAG)" \
-            --notes-file .github/release-notes.md \
-            out/*.iso out/*.sha256 out/*-install.ks
+          if ! gh release create "$TAG" $PRE --target "$GITHUB_SHA" \
+              --title "$DISTRO_NAME $RELEASEVER ($TAG)" \
+              --notes-file .github/release-notes.md \
+              out/*.iso out/*.sha256 out/*-install.ks; then
+            echo "::warning::Release not created (token refused). The ISO is in this run's 'iso' artifact. Fix: Settings > Actions > General > Workflow permissions > Read and write."
+          fi
