@@ -132,6 +132,11 @@ cat > "$XFC/xfwm4.xml" <<'EOF'
     <property name="use_compositing" type="bool" value="false"/>
     <property name="workspace_count" type="int" value="2"/>
     <property name="box_move" type="bool" value="false"/>
+    <!-- Drag a window to a screen edge to tile it (half/quarter) instead
+         of flipping to the next workspace -->
+    <property name="tile_on_move" type="bool" value="true"/>
+    <property name="wrap_windows" type="bool" value="false"/>
+    <property name="snap_to_border" type="bool" value="true"/>
   </property>
 </channel>
 EOF
@@ -149,6 +154,35 @@ cat > "$XFC/xsettings.xml" <<'EOF'
   </property>
 </channel>
 EOF
+
+# Super+Arrow tiling. Edit Fedora's shortcut defaults in place (replacing the
+# file would wipe every other default shortcut).
+KS_XML="$XFC/xfce4-keyboard-shortcuts.xml"
+if [ -f "$KS_XML" ] && command -v python3 >/dev/null; then
+    python3 -I - "$KS_XML" <<'PY'
+import sys, xml.etree.ElementTree as ET
+path = sys.argv[1]
+tree = ET.parse(path); root = tree.getroot()
+xfwm = root.find("./property[@name='xfwm4']")
+if xfwm is None:
+    xfwm = ET.SubElement(root, "property", name="xfwm4", type="empty")
+custom = xfwm.find("./property[@name='custom']")
+if custom is None:
+    custom = ET.SubElement(xfwm, "property", name="custom", type="empty")
+want = {"<Super>Left": "tile_left_key", "<Super>Right": "tile_right_key",
+        "<Super>Up": "maximize_window_key", "<Super>Down": "tile_down_key"}
+cmds = root.find("./property[@name='commands']/property[@name='custom']")
+for key, action in want.items():
+    for parent in (custom, cmds):
+        if parent is None:
+            continue
+        for old in parent.findall("./property"):
+            if old.get("name") == key:
+                parent.remove(old)
+    ET.SubElement(custom, "property", name=key, type="string", value=action)
+tree.write(path, encoding="UTF-8", xml_declaration=True)
+PY
+fi
 
 # Ptyxis as the default terminal for "Open Terminal Here" and Ctrl+Alt+T
 mkdir -p /etc/xdg/xfce4
