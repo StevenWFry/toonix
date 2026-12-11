@@ -16,6 +16,43 @@ awk '
   /^reboot$/ { print "poweroff"; next }
   /^bootloader / { print $0 " --append=\"console=tty0 console=ttyS0,115200 systemd.show_status=1\""; next }
   { print }' "$OUTDIR/$DISTRO_ID-install.ks" > "$KS"
+# After boot, dump a short health report to the serial console for CI.
+cat >> "$KS" <<'KSEOF'
+
+%post
+cat > /usr/local/bin/ci-report <<'SCRIPT'
+#!/bin/sh
+sleep 45
+echo "=== CI-REPORT ==="
+head -3 /etc/os-release
+echo "hostname: $(hostname)"
+echo "--- failed units"
+systemctl --failed --no-legend --plain
+echo "--- default target: $(systemctl get-default)"
+echo "--- lightdm: $(systemctl is-active lightdm)"
+for u in $(systemctl --failed --no-legend --plain | cut -d" " -f1); do
+  echo "--- journal $u"; journalctl -b -u "$u" --no-pager | tail -8
+done
+echo "--- AVC denials: $(journalctl -b _TRANSPORT=audit --no-pager | grep -c avc)"
+journalctl -b _TRANSPORT=audit --no-pager | grep avc | head -10
+echo "=== END CI-REPORT ==="
+SCRIPT
+chmod 0755 /usr/local/bin/ci-report
+cat > /etc/systemd/system/ci-report.service <<'UNIT'
+[Unit]
+Description=CI health report on ttyS0
+After=graphical.target
+[Service]
+Type=oneshot
+StandardOutput=tty
+TTYPath=/dev/ttyS0
+ExecStart=/usr/local/bin/ci-report
+[Install]
+WantedBy=graphical.target
+UNIT
+systemctl enable ci-report.service
+%end
+KSEOF
 command -v ksvalidator >/dev/null && ksvalidator -v "F$RELEASEVER" "$KS"
 SRC=$(ls "${CACHE:-$ROOT/.cache}"/Fedora-Everything-netinst-x86_64-*.iso | sort -V | tail -1)
 rm -f "$TEST/$DISTRO_ID-test.iso"

@@ -45,6 +45,18 @@ if [ "$WITH_PACKAGES" = yes ]; then
     for p in "${DROP[@]}"; do rpm -q "$p" >/dev/null 2>&1 && dnf -y remove "$p" || true; done
 fi
 
+# --- 0b. release swap (best effort, BEFORE our files) ------------------
+# fedora-release -> generic-release keeps trademarks out of a redistributed
+# image. Runs first, because generic-release owns /etc/os-release and
+# /etc/issue and would overwrite ours. Allowed to fail.
+if [ "$STAGE" = image ] && rpm -q fedora-release-common >/dev/null 2>&1; then
+    if dnf -y swap fedora-release-common generic-release --allowerasing >/dev/null 2>&1; then
+        log "swapped fedora-release-common -> generic-release"
+    else
+        log "release swap skipped (keeping fedora-release; os-release is still ours)"
+    fi
+fi
+
 # --- 1. files ------------------------------------------------------------
 log "installing files"
 # Back up any package-owned file we are about to replace, once.
@@ -54,39 +66,28 @@ while IFS= read -r -d '' f; do
         cp -a "$dst" "$dst.pre-$DISTRO_ID"
     fi
 done < <(find "$FILES" -type f -print0)
-cp -a --no-preserve=ownership "$FILES"/. /
+# install(1), not cp -a: new files get the SELinux label policy says they
+# should have, instead of inheriting the temp dir's label.
+INSTALLED=()
+while IFS= read -r -d '' f; do
+    rel="${f#"$FILES"/}"
+    install -D -m "$(stat -c %a "$f")" "$f" "/$rel"
+    INSTALLED+=("/$rel")
+done < <(find "$FILES" -type f -print0)
+if command -v restorecon >/dev/null && selinuxenabled 2>/dev/null; then
+    restorecon -F "${INSTALLED[@]}" || true
+fi
 chmod 0755 "/usr/libexec/$DISTRO_ID/firstboot" "/usr/bin/$DISTRO_ID-doctor"
 sed -i "s/@RELEASEVER@/$REL/g" /etc/containers/toolbox.conf
 
 # --- 2. identity ---------------------------------------------------------
 log "writing os-release"
-# /etc/os-release is normally a symlink to the fedora-release file. A real
-# file here wins and survives fedora-release updates.
-rm -f /etc/os-release
-cat > /etc/os-release <<EOF
-NAME="$DISTRO_NAME"
-VERSION="$REL ($DISTRO_CODENAME)"
-ID=$DISTRO_ID
-ID_LIKE=fedora
-VERSION_ID=$REL
-VERSION_CODENAME=""
-PLATFORM_ID="platform:f$REL"
-PRETTY_NAME="$DISTRO_NAME $REL ($DISTRO_CODENAME)"
-ANSI_COLOR="0;38;2;217;58;43"
-LOGO=$DISTRO_ID-logo
-DEFAULT_HOSTNAME="$DISTRO_ID"
-HOME_URL="$DISTRO_HOME_URL"
-DOCUMENTATION_URL="$DISTRO_HOME_URL#readme"
-BUG_REPORT_URL="$DISTRO_HOME_URL/issues"
-VARIANT="$DISTRO_VARIANT"
-VARIANT_ID=vbox
-EOF
-echo "$DISTRO_NAME release $REL ($DISTRO_CODENAME)" > /etc/system-release.$DISTRO_ID
-cat > /etc/issue <<EOF
-$DISTRO_NAME $REL ($DISTRO_CODENAME)
-Kernel \r on \m (\l)
-
-EOF
+install -d /etc/$DISTRO_ID
+if [ -r "$HERE/distro.conf" ]; then install -m 0644 "$HERE/distro.conf" "/etc/$DISTRO_ID/distro.conf"
+elif [ -r "$HERE/../distro.conf" ]; then install -m 0644 "$HERE/../distro.conf" "/etc/$DISTRO_ID/distro.conf"; fi
+chmod 0755 "/usr/libexec/$DISTRO_ID/identity"
+"/usr/libexec/$DISTRO_ID/identity"
+echo "$DISTRO_NAME release $REL ($DISTRO_CODENAME)" > "/etc/system-release.$DISTRO_ID"
 
 # --- 3. icons ------------------------------------------------------------
 for px in 48 128 256; do
@@ -157,6 +158,15 @@ WebBrowser=librewolf
 FileManager=thunar
 EOF
 
+# Greeter: Fedora's /etc/lightdm/lightdm-gtk-greeter.conf sets its own
+# background and theme, which beat any conf.d drop-in. Edit it in place.
+GC=/etc/lightdm/lightdm-gtk-greeter.conf
+if [ -f "$GC" ]; then
+    sed -i -E '/^#?\s*(background|theme-name|default-user-image)\s*=/d' "$GC"
+    grep -q '^\[greeter\]' "$GC" || echo '[greeter]' >> "$GC"
+    sed -i "/^\[greeter\]/a background=$WALL\ntheme-name=Adwaita-dark\ndefault-user-image=/usr/share/pixmaps/$DISTRO_ID-logo-256.png" "$GC"
+fi
+
 # --- 5. bootloader naming -------------------------------------------------
 if [ -f /etc/default/grub ]; then
     sed -i "s/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR=\"$DISTRO_NAME\"/" /etc/default/grub
@@ -173,25 +183,11 @@ done
 
 # --- 6. services ----------------------------------------------------------
 log "services"
-systemctl enable "$DISTRO_ID-firstboot.service"
+systemctl enable "$DISTRO_ID-firstboot.service" "$DISTRO_ID-identity.service" "$DISTRO_ID-identity.path"
 systemctl enable vboxservice.service 2>/dev/null || log "vboxservice unit not found (ok off VirtualBox builds)"
 systemctl enable tuned.service 2>/dev/null || true
 systemctl enable lightdm.service 2>/dev/null || log "lightdm unit not found"
 systemctl set-default graphical.target
-
-# --- 7. release swap (best effort) ---------------------------------------
-# fedora-release -> generic-release keeps trademarks out of a redistributed
-# image. It can fight with the Xfce release-identity package, so it's
-# allowed to fail; os-release above already carries the Toonix identity.
-if [ "$STAGE" = image ] && rpm -q fedora-release-common >/dev/null 2>&1; then
-    if dnf -y swap fedora-release-common generic-release --allowerasing >/dev/null 2>&1; then
-        log "swapped fedora-release-common -> generic-release"
-        # generic-release re-points the symlink; put ours back.
-        [ -L /etc/os-release ] && log "WARNING: os-release replaced by generic-release; re-run overlay/apply.sh"
-    else
-        log "release swap skipped (keeping fedora-release; os-release is still ours)"
-    fi
-fi
 
 # --- 8. SELinux labels when built on a non-SELinux host -------------------
 # CI builds run in a container on an Ubuntu runner where SELinux is off, so

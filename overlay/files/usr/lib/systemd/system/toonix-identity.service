@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep the Toonix identity in /etc/os-release
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/toonix/identity
+
+[Install]
+WantedBy=multi-user.target

@@ -54,14 +54,14 @@ jobs:
           QPID=$!
           sleep 120; shot "installed-boot-2min"
           sleep 120; shot "installed-boot-4min"
+          sleep 60
           echo quit | socat - UNIX-CONNECT:/tmp/qmon >/dev/null || true
           ls -la boot-test
-          grep -aE "Reached target|lightdm|Failed" boot-test/installed-serial.log | tail -40 || true
-          if ! grep -aq "Reached target graphical.target" boot-test/installed-serial.log; then
-            echo "::error::installed system did not reach graphical.target"; exit 1
-          fi
-          grep -aq "Started lightdm.service" boot-test/installed-serial.log \
-            || { echo "::error::lightdm did not start"; exit 1; }
+          sed -n '/=== CI-REPORT ===/,/=== END CI-REPORT ===/p' boot-test/installed-serial.log | sed 's/\x1b\[[0-9;]*m//g' | tee boot-test/ci-report.txt
+          grep -q "lightdm: active" boot-test/ci-report.txt \
+            || { echo "::error::lightdm is not running on the installed system"; exit 1; }
+          grep -q "default target: graphical.target" boot-test/ci-report.txt \
+            || { echo "::error::default target is not graphical"; exit 1; }
 
       # Screenshots also go to a "boot-test" branch so they can be viewed
       # without downloading artifacts.

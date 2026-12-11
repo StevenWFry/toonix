@@ -1,0 +1,35 @@
+#!/bin/bash
+# Write the Toonix identity (/etc/os-release, /etc/issue). Run by apply.sh,
+# at boot, and whenever a fedora-/generic-release update puts theirs back.
+set -euo pipefail
+DISTRO_NAME="Toonix"; DISTRO_ID="toonix"; DISTRO_CODENAME="Double-Double"
+DISTRO_VARIANT="VirtualBox Edition"; DISTRO_HOME_URL="https://github.com/StevenWFry/toonix"
+# shellcheck source=/dev/null
+[ -r /etc/toonix/distro.conf ] && . /etc/toonix/distro.conf
+REL="$(rpm -E %fedora)"
+want="PRETTY_NAME=\"$DISTRO_NAME $REL ($DISTRO_CODENAME)\""
+if [ ! -L /etc/os-release ] && grep -qxF "$want" /etc/os-release 2>/dev/null; then
+    exit 0
+fi
+rm -f /etc/os-release
+cat > /etc/os-release <<OSR
+NAME="$DISTRO_NAME"
+VERSION="$REL ($DISTRO_CODENAME)"
+ID=$DISTRO_ID
+ID_LIKE=fedora
+VERSION_ID=$REL
+VERSION_CODENAME=""
+PLATFORM_ID="platform:f$REL"
+$want
+ANSI_COLOR="0;38;2;217;58;43"
+LOGO=$DISTRO_ID-logo
+DEFAULT_HOSTNAME="$DISTRO_ID"
+HOME_URL="$DISTRO_HOME_URL"
+DOCUMENTATION_URL="$DISTRO_HOME_URL#readme"
+BUG_REPORT_URL="$DISTRO_HOME_URL/issues"
+VARIANT="$DISTRO_VARIANT"
+VARIANT_ID=vbox
+OSR
+printf '%s %s (%s)\nKernel \\r on \\m (\\l)\n\n' "$DISTRO_NAME" "$REL" "$DISTRO_CODENAME" > /etc/issue
+command -v restorecon >/dev/null && selinuxenabled 2>/dev/null && restorecon -F /etc/os-release /etc/issue || true
+echo "identity: $DISTRO_NAME $REL"

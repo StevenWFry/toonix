@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch /etc/os-release for release-package updates
+
+[Path]
+PathModified=/etc/os-release
+PathModified=/usr/lib/os-release
+
+[Install]
+WantedBy=paths.target
