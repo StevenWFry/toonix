@@ -268,8 +268,11 @@ cat > "$XFC/xfce4-panel.xml" <<'EOF'
 </channel>
 EOF
 cp "$XFC/xfce4-panel.xml" /etc/xdg/xfce4/panel/default.xml
+# The launcher plugin only reads items from the USER's ~/.config/xfce4/panel/
+# launcher-N/ (XDG_CONFIG_DIRS is not searched; an unresolved item falls back to
+# the menu pool and is then dropped for good). So seed skel + existing homes.
 mk_launcher() {  # id file name exec icon
-    install -d "/etc/xdg/xfce4/panel/launcher-$1"
+    install -d "/etc/xdg/xfce4/panel/launcher-$1" "/etc/skel/.config/xfce4/panel/launcher-$1"
     cat > "/etc/xdg/xfce4/panel/launcher-$1/$2" <<EOF
 [Desktop Entry]
 Type=Application
@@ -279,6 +282,7 @@ Exec=$4
 Icon=$5
 StartupNotify=true
 EOF
+    install -m 0644 "/etc/xdg/xfce4/panel/launcher-$1/$2" "/etc/skel/.config/xfce4/panel/launcher-$1/$2"
 }
 mk_launcher 20 toonix-terminal.desktop  "Terminal"  "ptyxis --new-window"                          org.gnome.Ptyxis
 mk_launcher 21 toonix-files.desktop     "Files"     "thunar"                                        system-file-manager
@@ -300,6 +304,12 @@ getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 {print $1":"$6}' | while IFS=:
         [ -e "$h/.config/$v/gtk.css" ] && continue
         install -D -o "$u" -g "$(id -gn "$u")" -m 0644 "/etc/skel/.config/$v/gtk.css" "$h/.config/$v/gtk.css"
     done
+    for f in /etc/skel/.config/xfce4/panel/launcher-*/*.desktop; do
+        t="$h/.config/xfce4/panel/${f#/etc/skel/.config/xfce4/panel/}"
+        [ -e "$t" ] && continue
+        install -D -o "$u" -g "$(id -gn "$u")" -m 0644 "$f" "$t"
+    done
+    chown -R "$u:$(id -gn "$u")" "$h/.config/xfce4" 2>/dev/null || true
     chown "$u:$(id -gn "$u")" "$h/.config" 2>/dev/null || true
 done
 

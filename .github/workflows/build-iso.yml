@@ -69,6 +69,8 @@ jobs:
             || { echo "::error::root filesystem is not encrypted"; exit 1; }
           grep -q "git: ci@example.com" boot-test/ci-report.txt \
             || { echo "::error::git identity not configured"; exit 1; }
+          grep -q "dock launchers: 5" boot-test/ci-report.txt \
+            || { echo "::error::dock launchers not seeded in the user's home"; exit 1; }
 
       # Screenshots also go to a "boot-test" branch so they can be viewed
       # without downloading artifacts.

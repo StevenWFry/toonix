@@ -51,6 +51,7 @@ echo "--- default target: $(systemctl get-default)"
 echo "--- lightdm: $(systemctl is-active lightdm)"
 echo "--- session: $(loginctl list-sessions --no-legend | tr -s ' ' | head -3)"
 echo "--- xfce4-panel running: $(pgrep -c xfce4-panel)"
+echo "--- dock launchers: $(ls /home/test/.config/xfce4/panel/launcher-*/*.desktop 2>/dev/null | wc -l)"
 echo "--- root fs: $(findmnt -no SOURCE /) / crypt: $(lsblk -no TYPE | grep -c crypt)"
 echo "--- git: $(runuser -u test -- git config --global user.email)"
 for u in $(systemctl --failed --no-legend --plain | cut -d" " -f1); do
