@@ -8,6 +8,9 @@ timezone America/Toronto --utc
 selinux --enforcing
 firewall --enabled --service=mdns
 network --bootproto=dhcp --device=link --activate
+# Boot to the graphical login. Anaconda only does this on its own when a
+# whole desktop environment is selected, and Toonix picks groups instead.
+xconfig --startxonboot
 
 url --mirrorlist="https://mirrors.fedoraproject.org/mirrorlist?repo=fedora-@RELEASEVER@&arch=$basearch"
 repo --name=updates --mirrorlist="https://mirrors.fedoraproject.org/mirrorlist?repo=updates-released-f@RELEASEVER@&arch=$basearch"

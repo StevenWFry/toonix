@@ -176,6 +176,8 @@ log "services"
 systemctl enable "$DISTRO_ID-firstboot.service"
 systemctl enable vboxservice.service 2>/dev/null || log "vboxservice unit not found (ok off VirtualBox builds)"
 systemctl enable tuned.service 2>/dev/null || true
+systemctl enable lightdm.service 2>/dev/null || log "lightdm unit not found"
+systemctl set-default graphical.target
 
 # --- 7. release swap (best effort) ---------------------------------------
 # fedora-release -> generic-release keeps trademarks out of a redistributed

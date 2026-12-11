@@ -50,12 +50,30 @@ jobs:
           while kill -0 $QPID 2>/dev/null && [ $n -lt 16 ]; do sleep 300; n=$((n+1)); shot "install-$((n*5))min"; done
           if kill -0 $QPID 2>/dev/null; then echo "::error::install did not finish in 80 minutes"; echo quit | socat - UNIX-CONNECT:/tmp/qmon; exit 1; fi
           echo "install finished after ~$((n*5)) min"
-          $QEMU -boot c &
+          $QEMU -boot c -serial file:boot-test/installed-serial.log &
           QPID=$!
           sleep 120; shot "installed-boot-2min"
           sleep 120; shot "installed-boot-4min"
           echo quit | socat - UNIX-CONNECT:/tmp/qmon >/dev/null || true
           ls -la boot-test
+          grep -aE "Reached target|lightdm|Failed" boot-test/installed-serial.log | tail -40 || true
+          if ! grep -aq "Reached target graphical.target" boot-test/installed-serial.log; then
+            echo "::error::installed system did not reach graphical.target"; exit 1
+          fi
+          grep -aq "Started lightdm.service" boot-test/installed-serial.log \
+            || { echo "::error::lightdm did not start"; exit 1; }
+
+      # Screenshots also go to a "boot-test" branch so they can be viewed
+      # without downloading artifacts.
+      - name: Publish screenshots to boot-test branch
+        if: always()
+        run: |
+          [ -d boot-test ] || exit 0
+          D=$(mktemp -d); cp boot-test/* "$D"/
+          cd "$D"; git init -q -b boot-test
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "boot-test for run ${GITHUB_RUN_NUMBER}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:boot-test
 
       - name: Upload boot screenshots
         if: always()
