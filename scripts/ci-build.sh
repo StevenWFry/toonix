@@ -6,5 +6,7 @@ dnf -y install lorax lorax-lmc-novirt anaconda-tui pykickstart xorriso python3-p
 "$ROOT/scripts/build-ks.sh"
 "$ROOT/scripts/make-oemdrv.sh"
 "$ROOT/scripts/build-netinst.sh"
-"$ROOT/scripts/build-iso.sh"
+"$ROOT/scripts/make-test-iso.sh"
+. "$ROOT/distro.conf"
+if [ "${BUILD_LIVE:-no}" = yes ]; then "$ROOT/scripts/build-iso.sh"; fi
 ls -la "$ROOT/out"

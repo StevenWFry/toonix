@@ -153,7 +153,7 @@ EOF
 mkdir -p /etc/xdg/xfce4
 cat > /etc/xdg/xfce4/helpers.rc <<'EOF'
 TerminalEmulator=ptyxis
-WebBrowser=firefox
+WebBrowser=librewolf
 FileManager=thunar
 EOF
 

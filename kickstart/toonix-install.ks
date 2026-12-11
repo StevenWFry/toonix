@@ -16,4 +16,6 @@ reboot
 %packages
 kernel
 kernel-modules
+# Only the live ISO needs a browser (its installer UI runs in one)
+-firefox*
 %end

@@ -3,7 +3,7 @@
 # Run as root on a Fedora host/VM/privileged container matching RELEASEVER.
 #   sudo dnf install lorax lorax-lmc-novirt anaconda-tui pykickstart
 #   sudo ./scripts/build-iso.sh
-# Output: out/<id>-<rel>-x86_64.iso
+# Output: out/<id>-<rel>-live-x86_64.iso
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/distro.conf"
@@ -12,7 +12,7 @@ OUTDIR="${OUTDIR:-$ROOT/out}"
 
 OUTDIR="$OUTDIR" "$ROOT/scripts/build-ks.sh"
 KS="$OUTDIR/$DISTRO_ID-live.ks"
-ISO="$DISTRO_ID-$RELEASEVER-x86_64.iso"
+ISO="$DISTRO_ID-$RELEASEVER-live-x86_64.iso"
 RES="${TMPDIR:-/var/tmp}/lmc-$DISTRO_ID"
 rm -rf "$RES"
 

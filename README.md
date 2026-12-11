@@ -155,8 +155,8 @@ which pulls in Qt). Same reason the Fedora logos are swapped for
 Toonix builds Xfce from its core groups instead of the full Xfce spin, so
 there's no mail client, IM, torrent client, media player, disc burner,
 office suite, printer drivers, Asian input methods, or graphical package
-manager (`dnfdragora` alone drags in the entire Qt6 stack). Firefox stays: it's
-the default browser, and Fedora's installer UI runs inside one anyway. Want something back? Add it to `kickstart/toonix-common.ks` or
+manager (`dnfdragora` alone drags in the entire Qt6 stack), and no Firefox
+(LibreWolf replaces it). Want something back? Add it to `kickstart/toonix-common.ks` or
 `EXTRA_RPMS` in `/etc/toonix/firstboot.conf`.
 
 ### VM tuning applied
@@ -173,25 +173,30 @@ the default browser, and Fedora's installer UI runs inside one anyway. Want some
 
 ## 3. Getting it
 
-Three routes, pick one.
+Toonix installs with Fedora's **text-mode installer**: no browser, no GUI
+toolkit, works over a serial console if it has to. The installer asks for
+exactly two things, the disk and your user account, then downloads
+Toonix from the Fedora mirrors. You need internet during the install.
 
-### A. Live ISO (easiest)
+### A. Toonix netinstall ISO (easiest)
 
-Download `toonix-45-x86_64.iso` from [Releases](../../releases), boot it in a
-new VM (settings above), then **Install to Hard Drive**.
+Download `toonix-45-netinst-x86_64.iso` (about 1 GB) from
+[Releases](../../releases), boot it in a new VM (settings above), pick the
+disk and create your user. That's it.
 
-### B. Network install from official Fedora media (smallest download)
+It's Fedora's own netinstall image with the Toonix kickstart baked in by
+`mkksiso`, so the installer screens themselves still say Fedora.
+
+### B. Official Fedora media plus a kickstart disc
 
 1. Download the official **Fedora Everything netinstall** ISO from fedoraproject.org.
-2. Download `toonix-45-oemdrv.iso` from Releases.
+2. Download `toonix-45-oemdrv.iso` (under 1 MB) from Releases.
 3. In VirtualBox, attach the netinstall ISO as the first optical drive and the
-   OEMDRV ISO as a second optical drive. Boot.
-4. Anaconda finds `ks.cfg` on the OEMDRV disc automatically. It stops only to
-   ask for the **disk** and the **user account**, on purpose, so nothing gets
-   wiped without a click.
+   OEMDRV ISO as a second one. Boot. Anaconda finds `ks.cfg` on the OEMDRV
+   disc automatically.
 
-On real hardware, boot the netinstall media, press `e` at the boot menu and
-append:
+On real hardware, boot the official netinstall media, press `e` at the boot
+menu and append:
 
 ```
 inst.ks=https://github.com/StevenWFry/toonix/releases/latest/download/toonix-install.ks
@@ -199,7 +204,7 @@ inst.ks=https://github.com/StevenWFry/toonix/releases/latest/download/toonix-ins
 
 ### C. Convert an existing Fedora install
 
-On a Fedora 45 Xfce install (any spin works, but you'll get Xfce added):
+On a Fedora 45 Xfce install:
 
 ```bash
 git clone https://github.com/StevenWFry/toonix.git
@@ -211,53 +216,65 @@ sudo reboot
 It replaces `/etc/os-release` and the system-wide Xfce defaults. Package-owned
 files it overwrites are kept as `*.pre-toonix`.
 
+### Live ISO (optional, off by default)
+
+Set `BUILD_LIVE="yes"` in `distro.conf` to also build a try-before-you-install
+live ISO. Fedora 45's live installer only comes in a browser-based version,
+so that image carries Firefox. The netinstall route doesn't.
+
 ---
 
 ## 4. Building
 
 ### On GitHub (recommended)
 
-The workflow in `.github/workflows/build-iso.yml` builds in a privileged
-Fedora container on a GitHub runner and publishes a Release.
+The workflow in `.github/workflows/build-iso.yml` runs on a GitHub runner:
+
+1. Builds the kickstarts and the OEMDRV disc in a Fedora container.
+2. Downloads the official Fedora netinstall ISO, checks it against Fedora's
+   CHECKSUM file, and remasters it with `mkksiso`.
+3. **Install test:** installs Toonix unattended into a throwaway QEMU disk,
+   boots the installed system, and saves screenshots (installer progress
+   every 5 minutes, then the installed system at 2 and 4 minutes) as the
+   `boot-test` artifact.
+4. Publishes a Release, but only if the install test passed. The ISO is also
+   kept as the `iso` artifact for 30 days either way.
 
 - **Run it manually:** Actions → *Build ISO* → *Run workflow*. Publishes a pre-release named `build-<n>`.
 - **Cut a release:** `git tag v45.1 && git push origin v45.1`.
 
-Expect 30 to 60 minutes per build. Every run also boots the ISO in QEMU and
-saves screenshots at 60, 150 and 240 seconds as the `boot-test` artifact, so
-you can see whether it reached the desktop without downloading 2 GB.
+Expect 45 to 75 minutes per run, most of it the install test.
 
-### Locally (Fedora 45 host or VM, as root)
+Repo setting needed once: Settings → Actions → General → Workflow
+permissions → **Read and write permissions**, or the Release step is refused.
+
+### Locally (any Fedora 45 machine or VM)
 
 ```bash
-sudo dnf install lorax lorax-lmc-novirt anaconda-tui pykickstart xorriso python3-pillow
-sudo ./scripts/build-iso.sh       # live ISO      -> out/toonix-45-x86_64.iso
-./scripts/make-oemdrv.sh          # OEMDRV disc   -> out/toonix-45-oemdrv.iso
-./scripts/build-ks.sh             # kickstarts only (fast; validates with ksvalidator)
+sudo dnf install lorax pykickstart xorriso mtools dosfstools isomd5sum python3-pillow
+./scripts/build-ks.sh          # kickstarts           -> out/toonix-install.ks
+./scripts/make-oemdrv.sh       # OEMDRV disc          -> out/toonix-45-oemdrv.iso
+./scripts/build-netinst.sh     # remastered netinst   -> out/toonix-45-netinst-x86_64.iso
 ```
 
-`livemedia-creator --no-virt` runs anaconda against the host. Do it in a
-throwaway VM, not on anything you love. A Fedora VM inside VirtualBox works
-fine for this; no nested virtualization needed.
+None of those need root. The optional live ISO (`sudo ./scripts/build-iso.sh`,
+needs `lorax-lmc-novirt anaconda-tui`) runs anaconda against the host, so do
+that one in a throwaway VM.
 
 ### Will it fit on GitHub?
 
-Yes, as long as the ISO stays out of git:
+Easily:
 
 | Thing | Limit | Toonix |
 |---|---|---|
 | Single file in a git repo | 100 MiB hard limit | Biggest file is a ~160 KB wallpaper |
 | Repo size | Recommended under 1 GB | Under 1 MB |
-| Release asset | Each file under 2 GiB, no limit on total release size or bandwidth | Live ISO should land around 1.8 to 2 GB; `build-iso.sh` fails loudly if it hits 2 GiB |
-| Actions artifact storage | Counts against your quota | Not used for ISOs, only for failure logs |
-| Actions minutes | Unlimited on public repos; 2,000/month free on private | ~45 min per build |
+| Release asset | Each file under 2 GiB, no limit on total release size or bandwidth | Netinstall ISO about 1 GB |
+| Actions minutes and artifact storage | Free on public repos | ~1 hour per build |
 
-One catch: Release downloads on a **private** repo need you to be signed in,
-so `inst.ks=https://…` and "download anywhere" only work if the repo is
-public. Nothing secret lives in it (no passwords, no keys).
-
-If the ISO ever creeps past 2 GiB: trim packages, or fall back to route B,
-which never needs more than a few hundred KB from GitHub.
+Release downloads on a **private** repo need you to be signed in, so
+`inst.ks=https://…` and "download anywhere" only work while the repo is
+public. Nothing secret lives in it.
 
 ---
 
@@ -286,14 +303,16 @@ rename the GitHub repo, update `DISTRO_HOME_URL` and the URLs in this README.
 distro.conf                 name, id, codename, Fedora release
 kickstart/
   toonix-common.ks          locale, repos, package set (shared)
-  toonix-live.ks            live ISO specifics
-  toonix-install.ks         netinstall specifics (asks for disk + user only)
+  toonix-install.ks         text-mode netinstall (asks for disk + user only)
+  toonix-live.ks            optional live ISO
 overlay/
   apply.sh                  branding + tuning; runs in kickstart %post or by hand
   files/                    files dropped onto / (firstboot service, doctor, configs)
 scripts/
   build-ks.sh               flatten kickstarts, embed overlay as a payload
-  build-iso.sh              livemedia-creator wrapper
+  build-netinst.sh          remaster Fedora's netinstall ISO with the kickstart (mkksiso)
+  make-test-iso.sh          CI-only unattended variant for the install test
+  build-iso.sh              optional live ISO (livemedia-creator)
   make-oemdrv.sh            OEMDRV kickstart disc
   apply-local.sh            convert an existing Fedora install
   stage-payload.sh          rename + assemble the payload
@@ -310,7 +329,7 @@ branding/                   generated art, committed for previews
 - **Trademarks.** Toonix is an unofficial remix. It is not Fedora and isn't endorsed by the Fedora Project. Fedora logos are removed (`generic-logos`) and the OS identifies as Toonix with `ID_LIKE=fedora`. See the [Fedora trademark guidelines](https://docs.fedoraproject.org/en-US/legal/trademark-guidelines/).
 - **The leaf** is an original stylised drawing, not the leaf from the national flag. Wallpaper and logo are generated by `tools/make-art.py` and are MIT like everything else.
 - **`ID=toonix`** is correct per the os-release spec but a few tools special-case `ID=fedora`. Toolbox is pre-configured (`/etc/containers/toolbox.conf`). If something else complains, that's the cause.
-- **Untested until the first CI run:** this repo was written without access to Fedora mirrors, so the first `Build ISO` run is the real test. The parts most likely to need a tweak are the `fedora-release` → `generic-release` swap (best effort, allowed to fail) and SELinux labelling when building on GitHub's Ubuntu runners (handled with `setfiles -c`; if labels are wrong the live session will complain at login).
+- **The installer says Fedora.** The netinstall ISO is Fedora's own boot image with a kickstart added; only the boot menu entries are renamed. The installed system is Toonix.
 
 As for convincing the Government of Canada to drop Microsoft: step one is a
 distro that boots. Step two is a procurement process measured in geological
