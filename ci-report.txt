@@ -1,0 +1,16 @@
+toonix-ci login: P+q6E616D65\=== CI-REPORT ===
+NAME="Toonix"
+VERSION="45 (Double-Double)"
+ID=toonix
+hostname: toonix-ci
+--- failed units
+--- default target: graphical.target
+--- lightdm: active
+--- session: 1 1000 test seat0 2461 user - no -
+2 1000 test - 2472 manager - no -
+--- xfce4-panel running: 1
+--- dock launchers: 5
+--- root fs: /dev/mapper/luks-01df9693-3e32-49c7-9a2b-a90a99a2cf3b[/root] / crypt: 1
+--- git: ci@example.com
+--- AVC denials: 0
+=== END CI-REPORT ===
