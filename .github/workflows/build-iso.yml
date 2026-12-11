@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Free runner disk space
         run: |
@@ -55,7 +55,7 @@ jobs:
 
       - name: Upload boot screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: boot-test
           path: boot-test/
@@ -64,7 +64,7 @@ jobs:
 
       - name: Upload build log on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: lmc-logs
           path: out/*.log
@@ -74,7 +74,7 @@ jobs:
       # Always keep the ISO as an artifact too (free on public repos), so a
       # build is never lost if creating the Release is refused.
       - name: Upload ISO artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: iso
           path: |

@@ -144,9 +144,9 @@ GitHub Release is redistribution. Same reason the Fedora logos are swapped for
 
 Toonix builds Xfce from its core groups instead of the full Xfce spin, so
 there's no mail client, IM, torrent client, media player, disc burner,
-office suite, printer drivers, Asian input methods, Firefox, or graphical
-package manager (`dnfdragora` alone drags in the entire Qt6 stack). The
-live session therefore has no browser until you install; Chrome arrives at
+office suite, printer drivers, Asian input methods, or graphical package
+manager (`dnfdragora` alone drags in the entire Qt6 stack). Firefox stays
+because Fedora's installer UI runs inside a browser; Chrome arrives at
 first boot. Want something back? Add it to `kickstart/toonix-common.ks` or
 `EXTRA_RPMS` in `/etc/toonix/firstboot.conf`.
 

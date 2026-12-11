@@ -86,7 +86,6 @@ virtualbox-guest-additions
 -intel-npu-firmware
 -intel-vsc-firmware
 
--firefox*
 -qt6-*
 
 # Steve's apps (Chrome and Bitwarden arrive at first boot, see README)
